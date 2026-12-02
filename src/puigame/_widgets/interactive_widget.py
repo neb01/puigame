@@ -145,6 +145,17 @@ class InteractiveWidget(Widget):
 
         return state
 
+    @property
+    def _interactable_in_tree(self) -> bool:
+        """Whether the widget can take input: alive, enabled, and visible.
+
+        Enabled and visible count the widget's ancestors, as
+        ``enabled_in_tree`` and ``visible_in_tree`` do. A killed widget keeps
+        its link to its old parent, so those cannot tell it has gone, and
+        ``_alive`` is checked as well.
+        """
+        return self._alive and self.enabled_in_tree and self.visible_in_tree
+
     def _activate(self) -> None:
         """Respond to a click on the widget.
 

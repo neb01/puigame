@@ -279,7 +279,7 @@ def main() -> None:
     screen = pg.display.set_mode(SCREEN_SIZE, pg.SCALED)
     pg.display.set_caption("puigame showcase demo")
 
-    ui = UI(size=screen.size, has_cursor=True)
+    ui = UI(size=screen.size, has_cursor=True, has_keyboard_navigation=True)
     pg.mouse.set_visible(False)
 
     main_row = Row(

@@ -215,6 +215,18 @@ class LinearArrangement(Widget):
         )
 
     @property
+    def _children_placement_order(self) -> tuple[Widget, ...]:
+        """The children in the order they appear along the main axis.
+
+        Reversed when ``main_axis_reversed`` is set, so layout and keyboard
+        navigation both follow it.
+        """
+        if self.main_axis_reversed:
+            return tuple(reversed(self.children))
+
+        return self.children
+
+    @property
     def main_axis_spacing(self) -> int:
         """The space in pixels between neighbouring children on the main axis.
 
@@ -261,13 +273,12 @@ class LinearArrangement(Widget):
         """
         self._child_positions = {}
 
-        visible_children = [child for child in self._children if child.visible]
+        visible_children = [
+            child for child in self._children_placement_order if child.visible
+        ]
         if not visible_children:
             self.rect.size = (0, 0)
             return
-
-        if self.main_axis_reversed:
-            visible_children.reverse()
 
         main_axis = self._main_axis
         cross_axis = main_axis.cross
