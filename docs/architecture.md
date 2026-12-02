@@ -81,7 +81,7 @@ pause_ui.draw(screen)  # drawn last, so on top
 
 - **Input** goes to the top UI first and stops at the first one that consumes it. A modal menu is the game not passing events to the UIs below.
 - **Drawing** goes from the bottom UI to the top.
-- **Each UI has its own highlight and presses.** Once keyboard navigation arrives, each will also have its own settings: a HUD would typically turn keyboard navigation off, while a pause menu keeps it on.
+- **Each UI has its own highlight and presses.** Once keyboard navigation arrives, each will also have its own settings: a pause menu would typically turn keyboard navigation on, while a HUD leaves it off.
 - **Only one UI should draw the cursor**, normally the top one, since there is one mouse. The others keep the default `has_cursor=False` (see [Cursor](#cursor)).
 
 ### Timing
@@ -152,7 +152,7 @@ Each widget has its **own** flags, which parents never overwrite, and a tree-awa
 
 - The `_in_tree` values are **calculated on demand**, never stored: a widget is visible in the tree only if it and every widget above it are visible (the same for enabled).
 - `hit_testable` is a flag with no `_in_tree` version, since it is not inherited: it decides only whether hit-testing can stop on this widget. See [Hit-testing](#hit-testing).
-- With keyboard navigation, `InteractiveWidget` will add another pair: `highlightable` (default `True`) and `highlightable_in_tree`, which is true only if the widget's own `highlightable` is true **and** it is `visible_in_tree` and `enabled_in_tree`. Setting `highlightable=False` will let keyboard navigation skip an interactive widget, for example a button that should only respond to the mouse. See [Keyboard navigation](#keyboard-navigation).
+- `InteractiveWidget` adds a private, calculated `_interactable_in_tree`, true only if the widget is alive (not killed), `enabled_in_tree`, and `visible_in_tree`. Keyboard navigation stops only on such widgets, and a key press fires only on one. It has no own flag: an opt-out such as `highlightable`, for a button that should only respond to the mouse, can be added later as the own half of a pair. See [Keyboard navigation](#keyboard-navigation).
 - Hiding a parent changes only its own flag; its children's `_in_tree` values change automatically. A child hidden individually stays hidden when its parent is shown again.
 - Widgets that are not `visible_in_tree` are not drawn, and are skipped by hit-testing; widgets that are not `enabled_in_tree` ignore input, but still block clicks to whatever is below them.
 
@@ -470,7 +470,7 @@ pygame event → ui.handle_event → UIManager
    └─ anything else     → returns False → the game handles it
 ```
 
-The game passes every event to `ui.handle_event()`, which returns `True` if the UI consumed it. Only the mouse is handled so far; keyboard input comes later (see [Keyboard navigation](#keyboard-navigation)).
+The game passes every event to `ui.handle_event()`, which returns `True` if the UI consumed it. The mouse is always handled; keys are handled only with keyboard navigation on (see [Keyboard navigation](#keyboard-navigation)).
 
 ### Hit-testing
 
@@ -497,21 +497,37 @@ The game passes every event to `ui.handle_event()`, which returns `True` if the 
 ### Pressing
 
 - Only the left mouse button presses and activates widgets. A left down on an enabled `InteractiveWidget` starts a press, and the widget remembers that the press started on it.
-- **Clicks fire on release**, and only if the release is over the pressed widget and it is still enabled. The press is cleared before the widget is activated, since activation may change the tree.
+- **Clicks fire on release**, and only if the release is over the pressed widget and it can still take input. The press is cleared before the widget is activated, since activation may change the tree.
 - During a press, no other widget is highlighted, as with native mouse capture. Dragging off the pressed widget shows `BASE`; dragging back on while still held shows `HIGHLIGHTED | PRESSED`. Releasing off it does nothing.
 - A press that starts elsewhere and is dragged onto a widget does not press or activate it.
-- A widget killed mid-press can no longer be hit, so its release cannot activate it. Only the cursor needs to know that it was killed (see [Cursor](#cursor)).
+- **A press ends without firing once its widget can no longer take input**: disabled, hidden, or killed. `UI.update()` checks this each frame, after layout and before the highlight, so the press stays ended even if the widget can take input again before the release, since the gesture was broken. Desktop toolkits do the same: Qt and Win32 cancel the press when a pressed button is disabled. The button stays recorded as down, so its up is still consumed. Key presses follow the same rule (see [Keyboard navigation](#keyboard-navigation)). The game can also change a widget after `update()`, so the release checks the widget again, and the cursor checks it when it is drawn (see [Cursor](#cursor)).
 - A left down while a press is still recorded ends the old press, since its release was lost. Losing window focus (`WINDOWFOCUSLOST`) also ends any press, since another window may receive the release.
 - Widgets respond through private hooks such as `_activate()`, not by handling raw events themselves.
 
 ### Keyboard navigation
 
-Not built yet. Mouse hover and keyboard focus will be **one concept**, the highlight:
+Mouse hover and keyboard focus are **one concept**, the highlight: whichever widget the mouse or the keyboard chose last shows `HIGHLIGHTED`. Enter or Space presses it only in keyboard mode, so a key never presses a widget just because the mouse is over it.
 
-- **Keyboard**: Tab and the arrow keys move the highlight between `highlightable_in_tree` widgets. The `UIManager` switches to keyboard mode and stops drawing the cursor.
-- **Switching back**: in keyboard mode, hover is ignored, because the hidden cursor still has a position. The first real mouse movement switches back to mouse mode, draws the cursor again, and highlights whatever is under it.
-- **Turning keyboard navigation off**: a scene that uses the keyboard for something else (typically a game screen, as opposed to a menu or options screen) creates its `UI` with `keyboard_navigation=False`. Tab, the arrow keys, Enter, and Space then pass through to the game, and only the mouse highlights and activates widgets. A `TextBox` being edited still receives typing.
-- **Keyboard activation** follows the same rule as clicks: Enter or Space down on the highlighted widget shows `HIGHLIGHTED | PRESSED`, and key up fires.
+- **Off by default**, like the cursor: a menu or options screen creates its `UI` with `has_keyboard_navigation=True`. Without it, Tab, the arrow keys, Enter, and Space pass through to the game, and only the mouse highlights and activates widgets, so a game screen keeps its keys (Space to jump must not press a HUD button the mouse happens to be over), and games written before keyboard navigation keep working unchanged. A `TextBox` being edited still receives typing.
+- **Keys**: Tab, Right, and Down move the highlight to the next widget that can take input (`_interactable_in_tree`); Shift+Tab, Left, and Up move it to the previous one. The arrows are linear, not spatial: Up and Down step through the same order as Left and Right, so every key works the same in any layout. Spatial arrows, which move to the nearest widget in the arrow's direction, can be added later as an option.
+- **Order** is placement order: tree order, except that a row or column walks its children in the order they appear along its main axis, so `main_axis_reversed`, which can change at any time, also reverses navigation. Nothing is sorted by position: a game that wants another order arranges its tree. A toggle group is not one stop: each `ToggleButton` is a stop of its own, as any widget is.
+- **Wrapping**: moving on from the last widget goes to the first, and back from the first goes to the last, with Tab and the arrows alike.
+- **Modes**: a navigation key switches the UI to keyboard mode, which stops drawing the cursor and ignores hover, because the hidden cursor still has a position. Enter and Space never change the mode. The first real mouse use, a movement to a new position or a button press, switches back to mouse mode, draws the cursor again, and highlights whatever is under it.
+- **Where a key starts**: the UI remembers the last widget it highlighted, by either input.
+  - If a widget is highlighted, the key moves on from it.
+  - If nothing is highlighted, the first key shows the highlight without moving it, on the remembered widget, if that can still take input. If it is not, the key moves on from the remembered widget's place in the order, so the highlight lands beside where it was. If no widget is remembered, or the remembered one has been killed (`_alive` tells), the key goes to the first widget, or the last for a key that moves back.
+  - A key never jumps from a position the player cannot see, as on consoles and in Unity's `EventSystem`.
+- **Losing the highlight**: when the highlighted widget is hidden, disabled, or killed, the highlight is cleared, and the next key starts as above. The highlight is not moved on automatically, since that would put it somewhere the player did not choose.
+- **Activation** follows the same rule as clicks: in keyboard mode, Enter (Return or the keypad's Enter) or Space down on the highlighted widget starts a press and shows `HIGHLIGHTED | PRESSED`, and the up of the same key fires. If the widget can no longer take input before the up, the press ends without firing, as a mouse press does (see [Pressing](#pressing)). The press holds until that key is released, whatever the mouse does, as a mouse press keeps its widget; a mouse button down during it does not press anything, and is consumed or not by the usual hit-test rule. In mouse mode, Enter and Space are ignored and not consumed, as in desktop toolkits and game engines, where hover never takes key activation. Losing window focus ends a key press, as it ends a mouse press. When focus leaves the application, SDL sends a `KEYUP` for each held key just before `WINDOWFOCUSLOST`, so a key up fires only while `pg.key.get_focused()` is true.
+- **During a mouse press**, navigation and activation keys are ignored and not consumed.
+- **During a key press**, navigation keys and the other activation keys are ignored and not consumed, so Space while Enter is held does nothing. Keys the UI already owns stay consumed, but change nothing until their up, and only the owning key's up ends the press.
+- **Lost ups**: with key repeat off nothing repeats, so a down of a key the UI already owns means its up was lost, for example because the game stopped passing events to this UI. The key is forgotten, a press it owns ends without firing, and the down is handled as a fresh one: it may move the highlight, start a new press, or pass through. With key repeat on, the down is a repeat: a navigation key's moves the highlight as usual, and a press key's changes nothing, even if its press has already ended, so a held key never starts a second press. Repeat is off when `pg.key.get_repeat()` gives a delay of 0, as `set_repeat()` documents. With repeat on, a lost up cannot be told from a repeat, so the next press of that key is swallowed and the one after works.
+- **Held keys repeat only if the game turns on key repeat.** pygame-ce sends one `KEYDOWN` per press, unless the game calls `pg.key.set_repeat()`, for example `pg.key.set_repeat(400, 80)`; it then sends further `KEYDOWN`s while a key is held, with no `KEYUP` between them. Every navigation `KEYDOWN` moves the highlight one step, so holding an arrow moves through the widgets exactly when the game has asked for repeats. puigame never calls `set_repeat()` itself, since the setting is global and would also change the game's own key handling. A repeat timer of puigame's own, independent of the game's setting, needs time in `update()` (see [Timing](#timing)) and can be added later.
+- **Held keys are tracked** for consuming and pressing: pygame-ce key events do not say whether they are repeats, so the `UIManager` records which keys it owns and reads `pg.key.get_repeat()` to tell a repeat from a lost up (see Lost ups), and forgets them on `WINDOWFOCUSLOST`, since another window may receive the releases.
+- **Consuming**: a key down is consumed only when the UI acts on it, so a UI with nothing to highlight passes Tab on. Once a key's down is consumed, its repeats and its up are consumed too, wherever the highlight has gone and whatever modifier is held by then, as a mouse up follows its down.
+- **Modifiers**: a key pressed with Ctrl, Alt, or the GUI key held passes through to the game, so shortcuts such as Alt+Enter stay the game's. Shift counts only with Tab; Shift with an arrow, Enter, or Space passes through. Num Lock and Caps Lock are ignored.
+- **Several UIs** share nothing: each has its own mode, highlight, remembered widget, and held keys. Keys go to the top UI first, like any event, and a key that UI does not act on is left for the UI below.
+- **Hover**, knowing that the mouse is over any widget, including one that cannot be highlighted, such as a row, is a separate feature ([#136](https://github.com/neb01/puigame/issues/136)). Keyboard focus will not count as hover.
 
 Also later: a **mouse-button enable map**, so that each button chooses which mouse buttons it responds to, and routing wheel events to the nearest scrollable ancestor.
 

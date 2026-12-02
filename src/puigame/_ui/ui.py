@@ -16,7 +16,7 @@ from pygame.typing import Point
 from puigame._floor_pair import floor_pair
 from puigame._styling.cursor_role import CursorRole
 from puigame._styling.theme import DEFAULT_THEME, Theme
-from puigame._ui.ui_manager import UIManager
+from puigame._ui.ui_manager import NavigationMode, UIManager
 from puigame._validation import validate_pair, validate_size
 from puigame._widgets.widget import Widget
 
@@ -39,6 +39,7 @@ class UI:
         size: Point,
         theme: Theme = DEFAULT_THEME,
         has_cursor: bool = False,
+        has_keyboard_navigation: bool = False,
     ) -> None:
         """Create a UI with no widgets yet.
 
@@ -52,6 +53,10 @@ class UI:
                 widget being pressed or under the cursor. Only one UI should
                 draw it, normally the top one. The game hides the system cursor
                 itself.
+            has_keyboard_navigation: Whether Tab and the arrow keys move the
+                highlight between widgets that can take input. Off by default,
+                so a game screen keeps its keys; a menu or options screen
+                turns it on.
 
         Raises:
             TypeError: If ``size`` is not an ``(x, y)`` pair of numbers.
@@ -62,6 +67,7 @@ class UI:
 
         self._theme = theme
         self._has_cursor = has_cursor
+        self._has_keyboard_navigation = has_keyboard_navigation
         self._children: list[Widget] = []
         self.offset = (0, 0)
 
@@ -156,6 +162,7 @@ class UI:
         """
         self._measure_tree()
         self._place_tree()
+        self._manager._update_pressed_widget()
         self._manager._update_highlight()
         self._update_tree()
 
@@ -246,31 +253,27 @@ class UI:
     def _draw_cursor(self, surface: pg.Surface) -> None:
         """Draw the image for the current cursor role at the mouse position.
 
-        Nothing is drawn unless the UI has a cursor and a stored mouse
-        position. A usable pressed widget's role comes first, since the press
-        holds the cursor, then the highlighted widget's role, then
-        ``CursorRole.DEFAULT``.
+        Nothing is drawn unless the UI has a cursor, the UI is in mouse mode,
+        and there is a stored mouse position. In keyboard mode the cursor is
+        hidden, since the highlight no longer follows it. A usable pressed
+        widget's role comes first, since the press holds the cursor, then the
+        highlighted widget's role, then ``CursorRole.DEFAULT``.
 
         Args:
             surface: Surface to draw on.
         """
-        if self._has_cursor:
+        if self._has_cursor and self._manager._navigation_mode is NavigationMode.MOUSE:
             mouse_pos = self._manager._mouse_pos
 
             if mouse_pos is None:
                 return
 
-            pressed_widget = self._manager._pressed_widget
+            press = self._manager._press
             highlighted_widget = self._manager._highlighted_widget
 
             # the press holds the role, even off the widget, while it is usable
-            if (
-                pressed_widget is not None
-                and pressed_widget._alive
-                and pressed_widget.enabled_in_tree
-                and pressed_widget.visible_in_tree
-            ):
-                cursor_image = self.theme._cursor_for(pressed_widget._cursor_role)
+            if press is not None and press.widget._interactable_in_tree:
+                cursor_image = self.theme._cursor_for(press.widget._cursor_role)
 
             elif highlighted_widget is not None:
                 cursor_image = self.theme._cursor_for(highlighted_widget._cursor_role)
@@ -327,6 +330,22 @@ class UI:
         """
         for child in self.children:
             yield from child._iter_subtree_post_order()
+
+    def _iter_descendants_navigation_order(self) -> Iterator[Widget]:
+        """Yield every widget in the UI, in navigation order.
+
+        Each top-level widget gives its own subtree through
+        ``Widget._iter_subtree_navigation_order()``: tree order, except that
+        rows and columns give their children in the order they appear along
+        the main axis. The UI is not a widget, so it is not yielded itself.
+        The tree is read as it is walked, so take a ``list()`` first if the
+        walk will kill widgets.
+
+        Yields:
+            Each widget, in navigation order.
+        """
+        for child in self.children:
+            yield from child._iter_subtree_navigation_order()
 
     def _get_child_pos(self, child: Widget) -> tuple[int, int]:
         """Return where top-level ``child`` goes, from the UI's top-left corner.

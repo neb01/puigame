@@ -28,16 +28,17 @@ if TYPE_CHECKING:
 
 
 class InteractiveWidget(Widget):
-    """Base class for widgets that the mouse can highlight and activate.
+    """Base class for widgets that the mouse or keys can highlight and activate.
 
     An InteractiveWidget adds ``HIGHLIGHTED`` to the states a widget can be in.
-    The ``UIManager`` highlights it while the cursor is over it, and presses
-    and activates it with the left mouse button. A disabled widget is never
-    highlighted, pressed, or activated, and draws its disabled look instead.
-    A UI that draws the cursor shows ``CLICKABLE`` over it and while it is
-    pressed, unless a subclass sets another ``_cursor_role``. Subclasses
-    respond to a click by overriding ``_activate()``, and add their own states,
-    such as ``PRESSED``.
+    The ``UIManager`` highlights it while the cursor is over it, or when
+    keyboard navigation moves to it, and presses and activates it with the
+    left mouse button, or with Enter or Space once keyboard navigation has
+    highlighted it. A disabled widget is never highlighted, pressed, or
+    activated, and draws its disabled look instead. A UI that draws the cursor
+    shows ``CLICKABLE`` over it and while it is pressed, unless a subclass sets
+    another ``_cursor_role``. Subclasses respond to a click by overriding
+    ``_activate()``, and add their own states, such as ``PRESSED``.
     """
 
     _possible_states: ClassVar[tuple[State, ...]] = (
@@ -89,10 +90,11 @@ class InteractiveWidget(Widget):
                 through ``offset``. Defaults to no shift.
             enabled: Whether the widget responds to input. Defaults to ``True``.
             visible: Whether the widget is drawn. Defaults to ``True``.
-            hit_testable: Whether the mouse can hit the widget, so that it can
-                be highlighted and pressed, and clicks over it stop at it
-                rather than passing to the widgets below it and to the game. A
-                hidden widget is never hit, but a disabled one still is. It
+            hit_testable: Whether the mouse can hit the widget, so that the
+                mouse can highlight and press it, and clicks over it stop at it
+                rather than passing to the widgets below it and to the game.
+                Keyboard navigation ignores it. A hidden widget is never hit,
+                but a disabled one still is. It
                 can be changed later through ``hit_testable``. Defaults to
                 ``True``.
             components: Parts drawn above the skin, in the order given, each
@@ -144,6 +146,17 @@ class InteractiveWidget(Widget):
             state |= State.HIGHLIGHTED
 
         return state
+
+    @property
+    def _interactable_in_tree(self) -> bool:
+        """Whether the widget can take input: alive, enabled, and visible.
+
+        Enabled and visible count the widget's ancestors, as
+        ``enabled_in_tree`` and ``visible_in_tree`` do. A killed widget keeps
+        its link to its old parent, so those cannot tell it has gone, and
+        ``_alive`` is checked as well.
+        """
+        return self._alive and self.enabled_in_tree and self.visible_in_tree
 
     def _activate(self) -> None:
         """Respond to a click on the widget.

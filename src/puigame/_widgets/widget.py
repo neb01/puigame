@@ -325,6 +325,16 @@ class Widget:
         return tuple(self._children)
 
     @property
+    def _children_placement_order(self) -> tuple[Widget, ...]:
+        """The children in the order they are placed in.
+
+        Creation order, unless a subclass places its children in another
+        order. Keyboard navigation follows it; drawing and hit-testing keep
+        creation order.
+        """
+        return self.children
+
+    @property
     def theme(self) -> Theme:
         """The theme the widget draws with, held by its ``UI``."""
         return self._ui.theme
@@ -501,6 +511,24 @@ class Widget:
             yield from child._iter_subtree_post_order()
 
         yield self
+
+    def _iter_subtree_navigation_order(self) -> Iterator[Widget]:
+        """Yield this widget and all its descendants, in navigation order.
+
+        Keyboard navigation moves through widgets in this order. It is
+        depth-first pre-order, as for drawing, except that each widget's
+        children come in ``_children_placement_order``, so a subclass that
+        places its children in another order is navigated as it looks.
+        The tree is read as it is walked, so take a ``list()`` first if the
+        walk will kill widgets.
+
+        Yields:
+            This widget, then each descendant, in navigation order.
+        """
+        yield self
+
+        for child in self._children_placement_order:
+            yield from child._iter_subtree_navigation_order()
 
     def _rebuild_image_cache(self) -> None:
         """Render every state in ``_possible_states`` and cache the results.

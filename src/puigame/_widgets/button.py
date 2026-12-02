@@ -96,10 +96,11 @@ class Button(InteractiveWidget):
                 drawn in the theme's style for the disabled state, and is never
                 highlighted, pressed, or clicked. Defaults to ``True``.
             visible: Whether the button is drawn. Defaults to ``True``.
-            hit_testable: Whether the mouse can hit the button, so that it can
-                be highlighted and pressed, and clicks over it stop at it
-                rather than passing to the widgets below it and to the game. A
-                disabled button is still hit. Defaults to ``True``.
+            hit_testable: Whether the mouse can hit the button, so that the
+                mouse can highlight and press it, and clicks over it stop at it
+                rather than passing to the widgets below it and to the game.
+                Keyboard navigation ignores it. A disabled button is still
+                hit. Defaults to ``True``.
 
         Raises:
             TypeError: If ``text`` is not a string, if ``on_click`` is neither

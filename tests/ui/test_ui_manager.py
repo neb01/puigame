@@ -423,7 +423,7 @@ def test_down_only_clears_record_of_own_button(ui: UI):
         pg.Event(pg.MOUSEMOTION, pos=(2, 3)),
         pg.Event(pg.WINDOWLEAVE),
         pg.Event(pg.WINDOWFOCUSLOST),
-        pg.Event(pg.KEYDOWN),
+        pg.Event(pg.KEYDOWN, key=pg.K_TAB, mod=pg.KMOD_NONE, unicode="", scancode=0),
     ],
     ids=["mouse motion", "window leave", "window focus lost", "key down"],
 )
@@ -878,6 +878,36 @@ def test_click_on_widget_disabled_during_click_does_not_activate(ui: UI):
 
     left_release(ui, pos=(3, 4))
 
+    assert recording_widget.activation_count == 0
+
+
+@pytest.mark.parametrize("field_name", ["enabled", "visible"])
+def test_click_on_widget_that_could_not_take_input_mid_click_does_not_activate(
+    ui: UI,
+    field_name,
+):
+    recording_widget = RecordingWidget(
+        ui,
+        size=(5, 6),
+        skin=ANY_SKIN,
+        anchor=Anchor.TOP_LEFT,
+        parent_anchor=Anchor.TOP_LEFT,
+        margin=(0, 0),
+        offset=(0, 0),
+        enabled=True,
+        visible=True,
+        hit_testable=True,
+    )
+
+    ui.update()
+    left_press(ui, pos=(3, 4))
+    setattr(recording_widget, field_name, False)
+    ui.update()
+    setattr(recording_widget, field_name, True)
+    ui.update()
+
+    # the gesture was broken, so the press ended even though the widget is back
+    assert left_release(ui, pos=(3, 4))
     assert recording_widget.activation_count == 0
 
 

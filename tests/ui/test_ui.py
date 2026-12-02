@@ -3,6 +3,7 @@ from dataclasses import replace
 import pygame as pg
 import pytest
 
+from key_helpers import press_key, tap_key
 from mouse_helpers import left_press, left_release, move_mouse
 from puigame import (
     DEFAULT_THEME,
@@ -706,6 +707,97 @@ def test_draw_draws_no_cursor_after_mouse_leaves_window_during_press():
     ui.draw(surface)
 
     assert pg.mask.from_surface(surface, 0).count() == 0
+
+
+def test_draw_draws_no_cursor_in_keyboard_mode():
+    surface = pg.Surface(CURSOR_UI_SIZE, pg.SRCALPHA)
+    ui = UI(
+        size=CURSOR_UI_SIZE,
+        theme=_role_colour_theme(),
+        has_cursor=True,
+        has_keyboard_navigation=True,
+    )
+
+    Button(
+        ui,
+        size=(10, 6),
+        skin=ANY_SKIN,
+        anchor=Anchor.TOP_LEFT,
+        parent_anchor=Anchor.TOP_LEFT,
+        margin=(0, 0),
+        offset=(12, 8),
+    )
+
+    ui.update()
+    move_mouse(ui, pos=(30, 25))
+    ui.update()
+    tap_key(ui, key=pg.K_TAB)
+    ui.update()
+    ui.draw(surface)
+
+    # the button is drawn with a skin that draws nothing, so only a cursor shows
+    assert pg.mask.from_surface(surface, 0).count() == 0
+
+
+def test_draw_draws_cursor_once_mouse_moves_after_keyboard_navigation():
+    surface = pg.Surface(CURSOR_UI_SIZE, pg.SRCALPHA)
+    ui = UI(
+        size=CURSOR_UI_SIZE,
+        theme=_role_colour_theme(),
+        has_cursor=True,
+        has_keyboard_navigation=True,
+    )
+
+    Button(
+        ui,
+        size=(10, 6),
+        skin=ANY_SKIN,
+        anchor=Anchor.TOP_LEFT,
+        parent_anchor=Anchor.TOP_LEFT,
+        margin=(0, 0),
+        offset=(12, 8),
+    )
+
+    ui.update()
+    move_mouse(ui, pos=(30, 25))
+    ui.update()
+    tap_key(ui, key=pg.K_TAB)
+    ui.update()
+    move_mouse(ui, pos=(31, 26))
+    ui.update()
+    ui.draw(surface)
+
+    assert surface.get_at((31, 26)) == DEFAULT_CURSOR_COLOUR
+
+
+def test_draw_draws_cursor_after_press_key_in_mouse_mode():
+    surface = pg.Surface(CURSOR_UI_SIZE, pg.SRCALPHA)
+    ui = UI(
+        size=CURSOR_UI_SIZE,
+        theme=_role_colour_theme(),
+        has_cursor=True,
+        has_keyboard_navigation=True,
+    )
+
+    Button(
+        ui,
+        size=(10, 6),
+        skin=ANY_SKIN,
+        anchor=Anchor.TOP_LEFT,
+        parent_anchor=Anchor.TOP_LEFT,
+        margin=(0, 0),
+        offset=(12, 8),
+    )
+
+    ui.update()
+    move_mouse(ui, pos=(15, 11))
+    ui.update()
+    press_key(ui, key=pg.K_RETURN)
+    ui.update()
+    ui.draw(surface)
+
+    # a press key in mouse mode is ignored, so the mode stays mouse
+    assert surface.get_at((15, 11)) == CLICKABLE_CURSOR_COLOUR
 
 
 # endregion
