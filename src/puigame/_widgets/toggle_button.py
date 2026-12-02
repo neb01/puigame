@@ -111,10 +111,11 @@ class ToggleButton(Button):
                 highlighted, pressed, or clicked, but its value can still be
                 changed from code. Defaults to ``True``.
             visible: Whether the button is drawn. Defaults to ``True``.
-            hit_testable: Whether the mouse can hit the button, so that it can
-                be highlighted and pressed, and clicks over it stop at it
-                rather than passing to the widgets below it and to the game. A
-                disabled button is still hit. Defaults to ``True``.
+            hit_testable: Whether the mouse can hit the button, so that the
+                mouse can highlight and press it, and clicks over it stop at it
+                rather than passing to the widgets below it and to the game.
+                Keyboard navigation ignores it. A disabled button is still
+                hit. Defaults to ``True``.
             group: ``ToggleGroup`` to join, in which checking a button unchecks
                 the group's checked button. It cannot be changed later, so a
                 button belongs to at most one group. Defaults to ``None``,

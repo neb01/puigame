@@ -470,7 +470,7 @@ pygame event → ui.handle_event → UIManager
    └─ anything else     → returns False → the game handles it
 ```
 
-The game passes every event to `ui.handle_event()`, which returns `True` if the UI consumed it. Only the mouse is handled so far; keyboard input comes later (see [Keyboard navigation](#keyboard-navigation)).
+The game passes every event to `ui.handle_event()`, which returns `True` if the UI consumed it. The mouse is always handled; keys are handled only with keyboard navigation on (see [Keyboard navigation](#keyboard-navigation)).
 
 ### Hit-testing
 
