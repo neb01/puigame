@@ -81,7 +81,7 @@ pause_ui.draw(screen)  # drawn last, so on top
 
 - **Input** goes to the top UI first and stops at the first one that consumes it. A modal menu is the game not passing events to the UIs below.
 - **Drawing** goes from the bottom UI to the top.
-- **Each UI has its own highlight and presses.** Once keyboard navigation arrives, each will also have its own settings: a pause menu would typically turn keyboard navigation on, while a HUD leaves it off.
+- **Each UI has its own highlight and presses.** Each also has its own settings, such as `has_keyboard_navigation`: a pause menu would typically turn keyboard navigation on, while a HUD leaves it off.
 - **Only one UI should draw the cursor**, normally the top one, since there is one mouse. The others keep the default `has_cursor=False` (see [Cursor](#cursor)).
 
 ### Timing
@@ -389,7 +389,7 @@ class State(Flag):
 |---|---|
 | `BASE` | No flags set: the widget's ordinary state |
 | `CHECKED` | The widget is checked, as a `ToggleButton` is while its `checked` is true |
-| `HIGHLIGHTED` | The mouse is over the widget (see [Highlight](#highlight)), or, once keyboard navigation arrives, it has selected the widget. Pressing adds `PRESSED` on top |
+| `HIGHLIGHTED` | The mouse is over the widget (see [Highlight](#highlight)), or the navigation keys have moved the highlight to it (see [Keyboard navigation](#keyboard-navigation)). Pressing adds `PRESSED` on top |
 | `PRESSED` | A press, by mouse button or by Enter or Space, is in progress on the widget |
 | `EDITING` | Reserved: a `TextBox` (planned) is receiving typed text |
 | `DISABLED` | The widget is not `enabled_in_tree`: it ignores input and draws its disabled look |
@@ -594,7 +594,7 @@ Callbacks are plain callables passed to widgets on creation. Each receives the w
 
 ## Assets
 
-- Bundled assets live in `assets/fonts/`, `assets/cursors/` once cursors arrive, and, once `ImageSkin` arrives, `assets/images/` (default skin art, nine-slice-ready), all MIT-compatible.
+- Bundled assets live in `assets/fonts/`, `assets/cursors/`, and, once `ImageSkin` arrives, `assets/images/` (default skin art, nine-slice-ready), all MIT-compatible.
 - They are loaded with `importlib.resources`, so they are found wherever the package is installed.
 - Loaded fonts are cached by typeface and size, since loading a font file is slow. All text with the same typeface and size shares one `pg.Font`, which is never changed after it is created, including attributes such as `bold` and `align`.
 - Loading failures raise exceptions (for example `FileNotFoundError`) and never exit the program.
