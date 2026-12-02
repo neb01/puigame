@@ -59,6 +59,8 @@ class ToggleButton(Button):
         skin: Skin,
         text: str = "",
         on_toggle: Callable[[ToggleButton, bool], object] | None = None,
+        group: ToggleGroup | None = None,
+        checked: bool = False,
         anchor: Anchor = Anchor.CENTRE,
         parent_anchor: Anchor | None = None,
         margin: Point = (0, 0),
@@ -66,8 +68,6 @@ class ToggleButton(Button):
         enabled: bool = True,
         visible: bool = True,
         hit_testable: bool = True,
-        group: ToggleGroup | None = None,
-        checked: bool = False,
     ) -> None:
         """Create a toggle button as the last child of ``parent``.
 
@@ -98,6 +98,12 @@ class ToggleButton(Button):
                 Its return value is ignored, so a coroutine function would
                 never run its body. Defaults to ``None``, which does nothing on
                 a change.
+            group: ``ToggleGroup`` to join, in which checking a button unchecks
+                the group's checked button. It cannot be changed later, so a
+                button belongs to at most one group. Defaults to ``None``,
+                which joins no group.
+            checked: Whether the button starts checked. At most one button in a
+                group can start checked. Defaults to ``False``.
             anchor: Point on this button used for positioning. Defaults to
                 ``Anchor.CENTRE``.
             parent_anchor: Point on the parent that ``anchor`` is matched to.
@@ -116,21 +122,16 @@ class ToggleButton(Button):
                 rather than passing to the widgets below it and to the game.
                 Keyboard navigation ignores it. A disabled button is still
                 hit. Defaults to ``True``.
-            group: ``ToggleGroup`` to join, in which checking a button unchecks
-                the group's checked button. It cannot be changed later, so a
-                button belongs to at most one group. Defaults to ``None``,
-                which joins no group.
-            checked: Whether the button starts checked. At most one button in a
-                group can start checked. Defaults to ``False``.
 
         Raises:
             TypeError: If ``text`` is not a string, if ``on_toggle`` is neither
-                ``None`` nor callable, if ``anchor`` is not an ``Anchor``, if
-                ``parent_anchor`` is neither an ``Anchor`` nor ``None``, if
-                ``size`` is not an ``(x, y)`` pair of numbers or ``None``, if
-                ``margin`` or ``offset`` is not an ``(x, y)`` pair of numbers,
-                or if ``group`` is neither a ``ToggleGroup`` nor ``None``. The
-                button is not added to ``parent`` or ``group``.
+                ``None`` nor callable, if ``group`` is neither a
+                ``ToggleGroup`` nor ``None``, if ``anchor`` is not an
+                ``Anchor``, if ``parent_anchor`` is neither an ``Anchor`` nor
+                ``None``, if ``size`` is not an ``(x, y)`` pair of numbers or
+                ``None``, or if ``margin`` or ``offset`` is not an ``(x, y)``
+                pair of numbers. The button is not added to ``parent`` or
+                ``group``.
             ValueError: If either dimension of ``size`` is negative, if
                 ``checked`` is ``True`` and ``group`` already has a checked
                 button, or if ``parent`` is a row or column and ``anchor``,

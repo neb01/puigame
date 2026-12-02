@@ -325,16 +325,6 @@ class Widget:
         return tuple(self._children)
 
     @property
-    def _children_placement_order(self) -> tuple[Widget, ...]:
-        """The children in the order they are placed in.
-
-        Creation order, unless a subclass places its children in another
-        order. Keyboard navigation follows it; drawing and hit-testing keep
-        creation order.
-        """
-        return self.children
-
-    @property
     def theme(self) -> Theme:
         """The theme the widget draws with, held by its ``UI``."""
         return self._ui.theme
@@ -412,6 +402,16 @@ class Widget:
         """
         self._set_to_resolved_size()
         self._rebuild_image_cache()
+
+    @property
+    def _children_placement_order(self) -> tuple[Widget, ...]:
+        """The children in the order they are placed in.
+
+        Creation order, unless a subclass places its children in another
+        order. Keyboard navigation follows it; drawing and hit-testing keep
+        creation order.
+        """
+        return self.children
 
     def _measure(self) -> None:
         """Set the widget's size from its contents, before it is placed.

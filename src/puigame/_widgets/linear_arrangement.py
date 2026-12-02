@@ -135,6 +135,9 @@ class LinearArrangement(Widget):
         self,
         parent: Widget | UI,
         *,
+        main_axis_spacing: int = 0,
+        main_axis_reversed: bool = False,
+        cross_axis_align: CrossAxisAlign = CrossAxisAlign.CENTRE,
         anchor: Anchor = Anchor.CENTRE,
         parent_anchor: Anchor | None = None,
         margin: Point = (0, 0),
@@ -142,9 +145,6 @@ class LinearArrangement(Widget):
         enabled: bool = True,
         visible: bool = True,
         hit_testable: bool = False,
-        main_axis_spacing: int = 0,
-        main_axis_reversed: bool = False,
-        cross_axis_align: CrossAxisAlign = CrossAxisAlign.CENTRE,
     ) -> None:
         """Create a row or column as the last child of ``parent``.
 
@@ -154,6 +154,19 @@ class LinearArrangement(Widget):
         Args:
             parent: Widget or ``UI`` to anchor against and to be a child of. It
                 cannot be changed later.
+            main_axis_spacing: Space in pixels between neighbouring children
+                along the main axis, with none before the first child or after
+                the last. A negative value overlaps them. It can be changed
+                later through ``main_axis_spacing``. Defaults to 0.
+            main_axis_reversed: Whether children are placed from the end of
+                the main axis instead of its start: right to left in a row,
+                bottom to top in a column. They are still drawn and hit in
+                the order they were created. It can be changed later through
+                ``main_axis_reversed``. Defaults to ``False``.
+            cross_axis_align: Where children narrower than this widget sit,
+                across its main axis (see ``CrossAxisAlign``). It can be
+                changed later through ``cross_axis_align``. Defaults to
+                ``CrossAxisAlign.CENTRE``.
             anchor: Point on this widget used for positioning. Defaults to
                 ``Anchor.CENTRE``.
             parent_anchor: Point on the parent that ``anchor`` is matched to.
@@ -170,27 +183,14 @@ class LinearArrangement(Widget):
                 over it, including in the gaps between its children, stop at
                 it. Defaults to ``False``, so clicks on its empty space reach
                 the widgets below it and the game.
-            main_axis_spacing: Space in pixels between neighbouring children
-                along the main axis, with none before the first child or after
-                the last. A negative value overlaps them. It can be changed
-                later through ``main_axis_spacing``. Defaults to 0.
-            main_axis_reversed: Whether children are placed from the end of
-                the main axis instead of its start: right to left in a row,
-                bottom to top in a column. They are still drawn and hit in
-                the order they were created. It can be changed later through
-                ``main_axis_reversed``. Defaults to ``False``.
-            cross_axis_align: Where children narrower than this widget sit,
-                across its main axis (see ``CrossAxisAlign``). It can be
-                changed later through ``cross_axis_align``. Defaults to
-                ``CrossAxisAlign.CENTRE``.
 
         Raises:
-            TypeError: If ``anchor`` is not an ``Anchor``, if ``parent_anchor``
-                is neither an ``Anchor`` nor ``None``, if ``margin`` or
-                ``offset`` is not an ``(x, y)`` pair of numbers, if
-                ``main_axis_spacing`` is not an ``int`` (a ``bool`` is
-                refused), or if ``cross_axis_align`` is not a
-                ``CrossAxisAlign``. The widget is not added to ``parent``.
+            TypeError: If ``main_axis_spacing`` is not an ``int`` (a ``bool``
+                is refused), if ``cross_axis_align`` is not a
+                ``CrossAxisAlign``, if ``anchor`` is not an ``Anchor``, if
+                ``parent_anchor`` is neither an ``Anchor`` nor ``None``, or if
+                ``margin`` or ``offset`` is not an ``(x, y)`` pair of numbers.
+                The widget is not added to ``parent``.
             ValueError: If ``parent`` is a row or column and ``anchor``,
                 ``parent_anchor``, or ``margin`` is not its default. The widget
                 is not added to ``parent``.
@@ -213,18 +213,6 @@ class LinearArrangement(Widget):
             visible=visible,
             hit_testable=hit_testable,
         )
-
-    @property
-    def _children_placement_order(self) -> tuple[Widget, ...]:
-        """The children in the order they appear along the main axis.
-
-        Reversed when ``main_axis_reversed`` is set, so layout and keyboard
-        navigation both follow it.
-        """
-        if self.main_axis_reversed:
-            return tuple(reversed(self.children))
-
-        return self.children
 
     @property
     def main_axis_spacing(self) -> int:
@@ -255,6 +243,18 @@ class LinearArrangement(Widget):
     def cross_axis_align(self, value: CrossAxisAlign) -> None:
         validate_enum("cross_axis_align", value, CrossAxisAlign)
         self._cross_axis_align = value
+
+    @property
+    def _children_placement_order(self) -> tuple[Widget, ...]:
+        """The children in the order they appear along the main axis.
+
+        Reversed when ``main_axis_reversed`` is set, so layout and keyboard
+        navigation both follow it.
+        """
+        if self.main_axis_reversed:
+            return tuple(reversed(self.children))
+
+        return self.children
 
     def _measure(self) -> None:
         """Size to the visible children and work out where each goes.
